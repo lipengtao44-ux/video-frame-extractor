@@ -1,0 +1,863 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>视频帧提取工具</title>
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+        .container { max-width: 900px; margin: 0 auto; }
+        h1 {
+            text-align: center;
+            color: white;
+            margin-bottom: 30px;
+            font-size: 28px;
+            text-shadow: 0 2px 4px rgba(0,0,0,0.2);
+        }
+        @media (max-width: 600px) {
+            h1 { font-size: 22px; margin-bottom: 20px; }
+        }
+        .card {
+            background: white;
+            border-radius: 16px;
+            padding: 24px;
+            margin-bottom: 20px;
+            box-shadow: 0 10px 40px rgba(0,0,0,0.2);
+        }
+        @media (max-width: 600px) {
+            .card { padding: 16px; margin-bottom: 15px; }
+        }
+        .card-title {
+            font-size: 18px;
+            font-weight: 600;
+            color: #333;
+            margin-bottom: 16px;
+            padding-bottom: 12px;
+            border-bottom: 2px solid #f0f0f0;
+        }
+        @media (max-width: 600px) {
+            .card-title { font-size: 16px; margin-bottom: 12px; }
+        }
+        .upload-area {
+            border: 3px dashed #667eea;
+            border-radius: 12px;
+            padding: 40px 20px;
+            text-align: center;
+            cursor: pointer;
+            transition: all 0.3s;
+            background: linear-gradient(135deg, #f8f9ff 0%, #f5f7ff 100%);
+            user-select: none;
+            -webkit-user-select: none;
+            -webkit-touch-callout: none;
+        }
+        .upload-area:hover { 
+            border-color: #764ba2; 
+            background: linear-gradient(135deg, #f0f3ff 0%, #ede8ff 100%);
+            box-shadow: 0 4px 12px rgba(102,126,234,0.2);
+        }
+        .upload-area:active {
+            transform: scale(0.98);
+        }
+        .upload-area.dragover { 
+            border-color: #764ba2; 
+            background: linear-gradient(135deg, #e8ecff 0%, #e0daff 100%);
+            box-shadow: 0 6px 20px rgba(102,126,234,0.3);
+        }
+        @media (max-width: 600px) {
+            .upload-area { 
+                padding: 35px 15px;
+                border: 3px solid #667eea;
+                min-height: 150px;
+                display: flex;
+                flex-direction: column;
+                justify-content: center;
+                align-items: center;
+            }
+            .upload-area .upload-icon { font-size: 40px; }
+            .upload-area .upload-text { font-size: 18px; font-weight: 600; }
+            .upload-area .upload-hint { font-size: 13px; line-height: 1.5; }
+        }
+        .upload-icon { font-size: 48px; margin-bottom: 12px; }
+        .upload-text { color: #666; margin-bottom: 8px; }
+        .upload-hint { color: #999; font-size: 14px; }
+        #video-input { display: none; }
+        
+        .video-list { margin-top: 20px; }
+        .video-item {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 12px 16px;
+            background: #f8f9fa;
+            border-radius: 8px;
+            margin-bottom: 10px;
+        }
+        .video-item-info { display: flex; align-items: center; gap: 12px; flex: 1; }
+        .video-checkbox { width: 20px; height: 20px; cursor: pointer; }
+        .video-name { font-weight: 500; color: #333; word-break: break-all; }
+        .video-duration { color: #666; font-size: 14px; }
+        .video-actions { display: flex; gap: 8px; }
+        
+        .btn-small {
+            padding: 8px 12px;
+            border: none;
+            border-radius: 6px;
+            font-size: 13px;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+        .btn-extract { background: #667eea; color: white; }
+        .btn-extract:hover { background: #5a6fd6; }
+        .btn-delete { background: #dc3545; color: white; }
+        .btn-delete:hover { background: #c82333; }
+        
+        .btn {
+            padding: 12px 24px;
+            border: none;
+            border-radius: 8px;
+            font-size: 15px;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+        @media (max-width: 600px) {
+            .btn { padding: 10px 16px; font-size: 14px; }
+        }
+        .btn-primary { background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; }
+        .btn-primary:hover { transform: translateY(-2px); box-shadow: 0 4px 12px rgba(102,126,234,0.4); }
+        .btn-danger { background: #dc3545; color: white; }
+        
+        .batch-actions {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 16px;
+            flex-wrap: wrap;
+        }
+        .select-all-wrap {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 14px;
+            color: #666;
+            margin-bottom: 16px;
+        }
+        
+        .mode-tabs {
+            display: flex;
+            gap: 8px;
+            margin-bottom: 20px;
+            flex-wrap: wrap;
+        }
+        .mode-tab {
+            padding: 10px 20px;
+            border: 2px solid #ddd;
+            border-radius: 8px;
+            background: white;
+            cursor: pointer;
+            transition: all 0.3s;
+            font-size: 14px;
+        }
+        .mode-tab:hover { border-color: #667eea; }
+        .mode-tab.active { background: #667eea; color: white; border-color: #667eea; }
+        
+        .mode-content { display: none; }
+        .mode-content.active { display: block; }
+        
+        .form-group { margin-bottom: 16px; }
+        .form-group label { display: block; margin-bottom: 8px; font-weight: 500; color: #333; }
+        .form-group input {
+            width: 100%;
+            padding: 12px;
+            border: 2px solid #ddd;
+            border-radius: 8px;
+            font-size: 16px;
+        }
+        .form-group input:focus { border-color: #667eea; outline: none; }
+        
+        .results-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+            gap: 16px;
+            margin-top: 20px;
+        }
+        @media (max-width: 600px) {
+            .results-grid { grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 12px; }
+        }
+        .result-item {
+            position: relative;
+            border-radius: 8px;
+            overflow: hidden;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+        }
+        .result-item img {
+            width: 100%;
+            display: block;
+        }
+        .result-actions {
+            position: absolute;
+            bottom: 0;
+            left: 0;
+            right: 0;
+            background: rgba(0,0,0,0.7);
+            padding: 8px;
+            display: flex;
+            gap: 8px;
+        }
+        .result-actions button {
+            flex: 1;
+            padding: 6px;
+            border: none;
+            border-radius: 4px;
+            color: white;
+            cursor: pointer;
+            font-size: 12px;
+        }
+        .btn-download { background: #28a745; }
+        .btn-remove { background: #dc3545; }
+        
+        .local-badge {
+            display: inline-block;
+            background: #28a745;
+            color: white;
+            padding: 4px 8px;
+            border-radius: 4px;
+            font-size: 12px;
+            margin-left: 10px;
+        }
+        
+        .hidden-video { display: none; }
+        
+        @media (max-width: 600px) {
+            .mode-tabs { flex-direction: column; }
+            .batch-actions { flex-direction: column; }
+            .video-item { flex-direction: column; align-items: flex-start; }
+            .video-item-info { width: 100%; }
+            .video-actions { width: 100%; margin-top: 10px; }
+            .btn-small { flex: 1; }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>视频帧提取工具 <span class="local-badge">本地处理</span></h1>
+        
+        <div class="card">
+            <div class="card-title">选择视频文件（无需上传，本地处理）</div>
+            
+            <div style="display: flex; gap: 10px; margin-bottom: 16px; flex-wrap: wrap;">
+                <button class="btn btn-primary" onclick="openFileManager()">📁 浏览文件系统</button>
+                <button class="btn" style="background:#6c757d;color:white;" onclick="showFileHelp()">❓ 如何访问文件夹</button>
+            </div>
+            
+            <div class="upload-area" id="upload-area">
+                <div class="upload-icon">🎬</div>
+                <div class="upload-text" id="upload-text-main">点击选择视频 或 拖拽上传</div>
+                <div class="upload-hint">
+                    ✓ 在手机上：点击打开文件管理器选择视频<br>
+                    ✓ 在电脑上：拖拽视频文件到此区域或点击选择<br>
+                    ✓ 视频不会上传，全在本地处理
+                </div>
+            </div>
+            <!-- 默认视频文件选择 -->
+            <input type="file" id="video-input" accept="video/*" multiple>
+            <!-- 全系统文件浏览（用于浏览文件系统按钮） -->
+            <input type="file" id="file-system-input" accept="*/*" multiple>
+            
+            <div class="select-all-wrap" id="select-all-wrap" style="display:none;">
+                <input type="checkbox" id="select-all" class="video-checkbox">
+                <label for="select-all">全选</label>
+            </div>
+            
+            <div class="batch-actions" id="batch-actions" style="display:none;">
+                <button class="btn btn-primary" onclick="batchExtractRandom()">批量提取随机封面</button>
+                <button class="btn btn-danger" onclick="clearAllVideos()">清空全部</button>
+            </div>
+            
+            <div class="video-list" id="video-list"></div>
+        </div>
+        
+        <!-- 文件管理帮助模态框 -->
+        <div id="file-help-modal" style="display:none;position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(0,0,0,0.5);z-index:1000;overflow:auto;">
+            <div style="background:white;margin:20px;border-radius:12px;padding:24px;max-width:600px;margin-left:auto;margin-right:auto;">
+                <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;">
+                    <h2 style="margin:0;font-size:20px;">如何访问手机文件夹</h2>
+                    <button onclick="closeFileHelp()" style="background:none;border:none;font-size:24px;cursor:pointer;">✕</button>
+                </div>
+                
+                <div style="color:#666;line-height:1.8;">
+                    <h3 style="color:#333;margin-top:16px;margin-bottom:8px;">📱 iOS (苹果)</h3>
+                    <ol style="margin:0;padding-left:20px;">
+                        <li>点击"浏览文件系统"按钮</li>
+                        <li>在弹出的选择器中找到"文件"应用</li>
+                        <li>依次进入：浏览 → iCloud云盘/本地存储 → 找到百度网盘文件夹</li>
+                        <li>选择要提取的视频</li>
+                    </ol>
+                    
+                    <h3 style="color:#333;margin-top:16px;margin-bottom:8px;">🤖 Android (安卓)</h3>
+                    <ol style="margin:0;padding-left:20px;">
+                        <li>点击"浏览文件系统"按钮</li>
+                        <li>在弹出的文件管理器中找到"百度网盘"文件夹</li>
+                        <li>常见路径：手机存储 → Download → BaiduNetdisk 或 Baidu 文件夹</li>
+                        <li>选择要提取的视频文件</li>
+                    </ol>
+                    
+                    <h3 style="color:#333;margin-top:16px;margin-bottom:8px;">💾 常见文件夹位置</h3>
+                    <ul style="margin:0;padding-left:20px;">
+                        <li><strong>百度网盘</strong>：/Download/BaiduNetdisk 或 /Android/data/com.baidu.netdisk</li>
+                        <li><strong>下载文件夹</strong>：/Download</li>
+                        <li><strong>相册</strong>：/DCIM 或 /Pictures</li>
+                        <li><strong>QQ</strong>：/Android/data/com.tencent.mobileqq/Tencent/QQfile_recv</li>
+                        <li><strong>微信</strong>：/Android/data/com.tencent.mm/MobileQQ/Download</li>
+                    </ul>
+                    
+                    <div style="background:#f0f3ff;padding:12px;border-radius:8px;margin-top:16px;border-left:4px solid #667eea;">
+                        <strong style="color:#667eea;">💡 提示：</strong><br>
+                        如果找不到某个应用的文件夹，可以在文件管理器中搜索视频文件名，或者选择"全部文件"浏览模式。
+                    </div>
+                </div>
+                
+                <button class="btn btn-primary" onclick="closeFileHelp()" style="margin-top:20px;width:100%;">关闭</button>
+            </div>
+        </div>
+        
+        <div class="card" id="extract-card" style="display:none;">
+            <div class="card-title">提取设置 - <span id="current-video-name"></span></div>
+            
+            <div class="mode-tabs">
+                <div class="mode-tab active" data-mode="random">随机封面</div>
+                <div class="mode-tab" data-mode="time">定时提取</div>
+                <div class="mode-tab" data-mode="interval">间隔提取</div>
+                <div class="mode-tab" data-mode="count">数量提取</div>
+            </div>
+            
+            <div class="mode-content active" data-mode="random">
+                <p style="color:#666;margin-bottom:16px;">从视频中随机提取一帧作为封面</p>
+                <button class="btn btn-primary" onclick="extractFrames('random')">提取随机帧</button>
+            </div>
+            
+            <div class="mode-content" data-mode="time">
+                <div class="form-group">
+                    <label>提取时间点（秒）</label>
+                    <input type="number" id="time-input" value="0" min="0" step="0.1">
+                </div>
+                <button class="btn btn-primary" onclick="extractFrames('time')">提取指定帧</button>
+            </div>
+            
+            <div class="mode-content" data-mode="interval">
+                <div class="form-group">
+                    <label>提取间隔（秒）</label>
+                    <input type="number" id="interval-input" value="5" min="0.5" step="0.5">
+                </div>
+                <button class="btn btn-primary" onclick="extractFrames('interval')">提取序列帧</button>
+            </div>
+            
+            <div class="mode-content" data-mode="count">
+                <div class="form-group">
+                    <label>提取数量</label>
+                    <input type="number" id="count-input" value="5" min="1" max="100">
+                </div>
+                <button class="btn btn-primary" onclick="extractFrames('count')">提取帧</button>
+            </div>
+        </div>
+        
+        <div class="card" id="results-card" style="display:none;">
+            <div class="card-title" style="display:flex;justify-content:space-between;align-items:center;">
+                <span>提取结果</span>
+                <div style="display:flex;gap:10px;">
+                    <button class="btn btn-primary" onclick="downloadAllResults()">下载全部</button>
+                    <button class="btn btn-danger" onclick="deleteAllResults()">删除全部</button>
+                </div>
+            </div>
+            <div class="results-grid" id="results-grid"></div>
+        </div>
+    </div>
+    
+    
+    <script>
+        const uploadArea = document.getElementById('upload-area');
+        const videoInput = document.getElementById('video-input');
+        const fileSystemInput = document.getElementById('file-system-input');
+        const videoList = document.getElementById('video-list');
+        const batchActions = document.getElementById('batch-actions');
+        const selectAllWrap = document.getElementById('select-all-wrap');
+        const selectAll = document.getElementById('select-all');
+        const extractCard = document.getElementById('extract-card');
+        const resultsCard = document.getElementById('results-card');
+        const resultsGrid = document.getElementById('results-grid');
+        
+        let localVideos = {};
+        let currentVideoId = null;
+        let extractedImages = [];
+        
+        uploadArea.addEventListener('click', () => {
+            videoInput.click();
+        });
+        
+        uploadArea.addEventListener('dragover', (e) => {
+            e.preventDefault();
+            uploadArea.classList.add('dragover');
+        });
+        
+        uploadArea.addEventListener('dragleave', () => {
+            uploadArea.classList.remove('dragover');
+        });
+        
+        uploadArea.addEventListener('touchstart', () => {
+            uploadArea.style.opacity = '0.8';
+        });
+        
+        uploadArea.addEventListener('touchend', () => {
+            uploadArea.style.opacity = '1';
+        });
+        
+        uploadArea.addEventListener('drop', (e) => {
+            e.preventDefault();
+            uploadArea.classList.remove('dragover');
+            const files = Array.from(e.dataTransfer.files).filter(f => f.type.startsWith('video/'));
+            if (files.length > 0) addVideos(files);
+        });
+        
+        videoInput.addEventListener('change', () => {
+            if (videoInput.files.length > 0) {
+                addVideos(Array.from(videoInput.files));
+                videoInput.value = '';
+            }
+        });
+        
+        // 文件系统输入 - 显示所有文件，允许用户浏览整个文件系统
+        fileSystemInput.addEventListener('change', () => {
+            if (fileSystemInput.files.length > 0) {
+                // 过滤出视频文件
+                const videoFiles = Array.from(fileSystemInput.files).filter(f => {
+                    const videoExts = ['.mp4', '.webm', '.ogg', '.mov', '.avi', '.mkv', '.m4v', '.flv', '.wmv', '.3gp', '.3g2'];
+                    const fileName = f.name.toLowerCase();
+                    return videoExts.some(ext => fileName.endsWith(ext)) || f.type.startsWith('video/');
+                });
+                
+                if (videoFiles.length === 0) {
+                    alert('没有找到视频文件。请确保选择了视频文件。');
+                } else if (videoFiles.length < fileSystemInput.files.length) {
+                    alert(`找到 ${videoFiles.length} 个视频文件（已过滤掉非视频文件）`);
+                    addVideos(videoFiles);
+                } else {
+                    addVideos(videoFiles);
+                }
+                fileSystemInput.value = '';
+            }
+        });
+        
+        selectAll.addEventListener('change', function() {
+            document.querySelectorAll('.video-checkbox-item').forEach(cb => cb.checked = this.checked);
+        });
+        
+        async function addVideos(files) {
+            for (const file of files) {
+                const id = Math.random().toString(36).substr(2, 9);
+                const url = URL.createObjectURL(file);
+                
+                const duration = await getVideoDuration(url);
+                
+                if (duration === 0) {
+                    alert(`文件 "${file.name}" 无法读取，可能：\n• 格式不支持（如H.265）\n• 文件损坏\n• 浏览器不兼容\n\n请尝试用MP4格式重新编码`);
+                    URL.revokeObjectURL(url);
+                    continue;
+                }
+                
+                localVideos[id] = {
+                    id,
+                    file,
+                    url,
+                    name: file.name,
+                    size: file.size,
+                    type: file.type,
+                    duration
+                };
+            }
+            renderVideoList();
+        }
+        
+        function getVideoDuration(url) {
+            return new Promise((resolve) => {
+                const video = document.createElement('video');
+                video.preload = 'metadata';
+                let timeout;
+                
+                video.onloadedmetadata = () => {
+                    clearTimeout(timeout);
+                    const dur = video.duration;
+                    video.src = '';
+                    video.load();
+                    resolve(dur || 0);
+                };
+                
+                video.onerror = () => {
+                    clearTimeout(timeout);
+                    video.src = '';
+                    resolve(0);
+                };
+                
+                timeout = setTimeout(() => {
+                    video.src = '';
+                    resolve(0);
+                }, 8000);
+                
+                video.src = url;
+            });
+        }
+        
+        function renderVideoList() {
+            const ids = Object.keys(localVideos);
+            
+            if (ids.length === 0) {
+                videoList.innerHTML = '';
+                batchActions.style.display = 'none';
+                selectAllWrap.style.display = 'none';
+                extractCard.style.display = 'none';
+                return;
+            }
+            
+            selectAllWrap.style.display = 'flex';
+            batchActions.style.display = 'flex';
+            
+            videoList.innerHTML = ids.map(id => {
+                const v = localVideos[id];
+                return `
+                    <div class="video-item">
+                        <div class="video-item-info">
+                            <input type="checkbox" class="video-checkbox video-checkbox-item" data-id="${id}">
+                            <div>
+                                <div class="video-name">${v.name}</div>
+                                <div class="video-duration">${v.duration.toFixed(2)} 秒</div>
+                            </div>
+                        </div>
+                        <div class="video-actions">
+                            <button class="btn-small btn-extract" onclick="openExtract('${id}')">提取</button>
+                            <button class="btn-small btn-delete" onclick="deleteVideo('${id}')">删除</button>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+        
+        function deleteVideo(id) {
+            if (localVideos[id]) {
+                URL.revokeObjectURL(localVideos[id].url);
+                delete localVideos[id];
+                renderVideoList();
+            }
+        }
+        
+        function clearAllVideos() {
+            if (!confirm('确定清空所有视频吗？')) return;
+            Object.values(localVideos).forEach(v => URL.revokeObjectURL(v.url));
+            localVideos = {};
+            renderVideoList();
+        }
+        
+        function openExtract(id) {
+            currentVideoId = id;
+            const video = localVideos[id];
+            document.getElementById('current-video-name').textContent = video.name;
+            extractCard.style.display = 'block';
+            extractCard.scrollIntoView({ behavior: 'smooth' });
+        }
+        
+        document.querySelectorAll('.mode-tab').forEach(tab => {
+            tab.addEventListener('click', function() {
+                document.querySelectorAll('.mode-tab').forEach(t => t.classList.remove('active'));
+                document.querySelectorAll('.mode-content').forEach(c => c.classList.remove('active'));
+                this.classList.add('active');
+                document.querySelector(`.mode-content[data-mode="${this.dataset.mode}"]`).classList.add('active');
+            });
+        });
+        
+        function extractFrameAtTime(videoUrl, time) {
+            return new Promise((resolve, reject) => {
+                const video = document.createElement('video');
+                video.muted = true;
+                video.crossOrigin = 'anonymous';
+                video.style.display = 'none';
+                document.body.appendChild(video);
+                
+                let done = false;
+                const timeoutMs = 30000;
+                const timeout = setTimeout(() => {
+                    if (!done) {
+                        done = true;
+                        video.pause();
+                        video.src = '';
+                        document.body.removeChild(video);
+                        reject(new Error('视频加载超时'));
+                    }
+                }, timeoutMs);
+                
+                const finish = (error, dataUrl) => {
+                    if (done) return;
+                    done = true;
+                    clearTimeout(timeout);
+                    video.pause();
+                    video.src = '';
+                    try { document.body.removeChild(video); } catch (e) {}
+                    
+                    if (error) {
+                        reject(new Error(error));
+                    } else {
+                        resolve(dataUrl);
+                    }
+                };
+                
+                let seekStarted = false;
+                let loadStarted = false;
+                
+                video.onloadstart = () => {
+                    loadStarted = true;
+                };
+                
+                video.onloadedmetadata = () => {
+                    try {
+                        const dur = video.duration;
+                        if (!dur || isNaN(dur) || dur <= 0) {
+                            finish('无法读取视频时长');
+                            return;
+                        }
+                        seekStarted = true;
+                        const seekTime = Math.max(0.01, Math.min(time, dur - 0.1));
+                        video.currentTime = seekTime;
+                    } catch (e) {
+                        finish('设置播放时间出错: ' + e.message);
+                    }
+                };
+                
+                video.onseeked = () => {
+                    try {
+                        if (!seekStarted) return;
+                        
+                        const w = video.videoWidth;
+                        const h = video.videoHeight;
+                        
+                        if (!w || !h || w < 1 || h < 1) {
+                            finish('视频尺寸无效: ' + w + 'x' + h);
+                            return;
+                        }
+                        
+                        const canvas = document.createElement('canvas');
+                        canvas.width = w;
+                        canvas.height = h;
+                        const ctx = canvas.getContext('2d');
+                        
+                        if (!ctx) {
+                            finish('Canvas不可用');
+                            return;
+                        }
+                        
+                        ctx.drawImage(video, 0, 0, w, h);
+                        const url = canvas.toDataURL('image/jpeg', 0.90);
+                        
+                        if (!url || url.length < 1000) {
+                            finish('图片生成失败');
+                            return;
+                        }
+                        
+                        finish(null, url);
+                    } catch (e) {
+                        finish('截图异常: ' + e.message);
+                    }
+                };
+                
+                video.onerror = () => {
+                    if (done) return;
+                    const err = video.error;
+                    let msg = '视频加载失败';
+                    if (err) {
+                        if (err.code === 4) msg = '不支持的视频格式';
+                        else if (err.code === 3) msg = '视频加载被中止';
+                        else if (err.code === 2) msg = '网络错误';
+                        else if (err.code === 1) msg = '视频加载被取消';
+                    }
+                    finish(msg);
+                };
+                
+                // 使用异步设置src，给浏览器时间准备
+                setTimeout(() => {
+                    if (!done) {
+                        video.src = videoUrl;
+                    }
+                }, 10);
+            });
+        }
+        
+        async function extractFrames(mode) {
+            if (!currentVideoId || !localVideos[currentVideoId]) {
+                alert('请先选择视频');
+                return;
+            }
+            
+            const video = localVideos[currentVideoId];
+            const duration = video.duration;
+            extractedImages = [];
+            
+            try {
+                let times = [];
+                
+                if (mode === 'random') {
+                    times = [Math.random() * duration];
+                } else if (mode === 'time') {
+                    const t = parseFloat(document.getElementById('time-input').value) || 0;
+                    times = [Math.min(t, duration)];
+                } else if (mode === 'interval') {
+                    const interval = parseFloat(document.getElementById('interval-input').value) || 5;
+                    if (interval < 0.5) { alert('间隔至少0.5秒'); return; }
+                    for (let t = 0; t < duration; t += interval) {
+                        times.push(t);
+                        if (times.length >= 100) break;
+                    }
+                } else if (mode === 'count') {
+                    const count = parseInt(document.getElementById('count-input').value) || 5;
+                    if (count < 1 || count > 100) { alert('数量需在1-100之间'); return; }
+                    const step = duration / (count + 1);
+                    for (let i = 1; i <= count; i++) {
+                        times.push(step * i);
+                    }
+                }
+                
+                resultsGrid.innerHTML = '<div style="text-align:center;padding:20px;">提取中...</div>';
+                resultsCard.style.display = 'block';
+                
+                for (let i = 0; i < times.length; i++) {
+                    const imgUrl = await extractFrameAtTime(video.url, times[i]);
+                    extractedImages.push({
+                        url: imgUrl,
+                        time: times[i],
+                        name: `${video.name.replace(/\.[^.]+$/, '')}_${times[i].toFixed(2)}s.jpg`
+                    });
+                }
+                
+                renderResults();
+                
+            } catch (error) {
+                alert('提取失败：' + error.message);
+            }
+        }
+        
+        async function batchExtractRandom() {
+            const selected = Array.from(document.querySelectorAll('.video-checkbox-item:checked')).map(cb => cb.dataset.id);
+            
+            if (selected.length === 0) {
+                alert('请先勾选要提取的视频');
+                return;
+            }
+            
+            extractedImages = [];
+            let failedVideos = [];
+            resultsCard.style.display = 'block';
+            
+            for (let i = 0; i < selected.length; i++) {
+                const id = selected[i];
+                const video = localVideos[id];
+                if (!video) continue;
+                
+                resultsGrid.innerHTML = `<div style="text-align:center;padding:20px;">正在提取 ${i+1}/${selected.length}: ${video.name}</div>`;
+                
+                try {
+                    const randomTime = Math.random() * Math.max(0.5, video.duration - 1);
+                    const imgUrl = await extractFrameAtTime(video.url, randomTime);
+                    extractedImages.push({
+                        url: imgUrl,
+                        time: randomTime,
+                        name: `${video.name.replace(/\.[^.]+$/, '')}_cover.jpg`
+                    });
+                } catch (e) {
+                    failedVideos.push(video.name + ': ' + e.message);
+                }
+            }
+            
+            renderResults();
+            
+            if (extractedImages.length > 0 && failedVideos.length === 0) {
+                alert(`成功提取 ${extractedImages.length} 张封面`);
+            } else if (extractedImages.length > 0) {
+                alert(`成功提取 ${extractedImages.length} 张，失败 ${failedVideos.length} 个`);
+            } else {
+                alert('提取失败：\n' + failedVideos.join('\n'));
+            }
+        }
+        
+        function renderResults() {
+            if (extractedImages.length === 0) {
+                resultsGrid.innerHTML = '<div style="color:#666;text-align:center;">暂无提取结果</div>';
+                return;
+            }
+            
+            resultsGrid.innerHTML = extractedImages.map((img, index) => `
+                <div class="result-item">
+                    <img src="${img.url}" alt="${img.name}">
+                    <div class="result-actions">
+                        <button class="btn-download" onclick="downloadImage(${index})">下载</button>
+                        <button class="btn-remove" onclick="removeResult(${index})">删除</button>
+                    </div>
+                </div>
+            `).join('');
+        }
+        
+        function downloadImage(index) {
+            const img = extractedImages[index];
+            const a = document.createElement('a');
+            a.href = img.url;
+            a.download = img.name;
+            a.click();
+        }
+        
+        function removeResult(index) {
+            URL.revokeObjectURL(extractedImages[index].url);
+            extractedImages.splice(index, 1);
+            renderResults();
+        }
+        
+        function downloadAllResults() {
+            extractedImages.forEach((img, i) => {
+                setTimeout(() => downloadImage(i), i * 200);
+            });
+        }
+        
+        function deleteAllResults() {
+            if (!confirm('确定删除所有提取结果吗？')) return;
+            extractedImages.forEach(img => {
+                URL.revokeObjectURL(img.url);
+            });
+            extractedImages = [];
+            renderResults();
+            resultsCard.style.display = 'none';
+        }
+        
+        // 文件管理相关函数
+        function openFileManager() {
+            // 触发全系统文件浏览（accept="*/*"会显示完整的文件浏览器）
+            fileSystemInput.click();
+        }
+        
+        function showFileHelp() {
+            const modal = document.getElementById('file-help-modal');
+            modal.style.display = 'block';
+            document.body.style.overflow = 'hidden';
+        }
+        
+        function closeFileHelp() {
+            const modal = document.getElementById('file-help-modal');
+            modal.style.display = 'none';
+            document.body.style.overflow = 'auto';
+        }
+        
+        // 点击模态框外部关闭
+        document.getElementById('file-help-modal')?.addEventListener('click', (e) => {
+            if (e.target.id === 'file-help-modal') {
+                closeFileHelp();
+            }
+        });
+    </script>
+</body>
+</html>
